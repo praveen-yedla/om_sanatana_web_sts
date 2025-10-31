@@ -1,0 +1,52 @@
+name: Deploy Angular to Azure VMs
+
+on:
+  workflow_dispatch:  # Allows manual trigger from GitHub UI
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v2
+        with:
+          ref: main
+        
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H 4.188.91.156 >> ~/.ssh/known_hosts
+
+      - name: Deploy to VM1
+        env:
+          AZURE_VM_PASSWORD: ${{ secrets.AZURE_VM_PASSWORD }}
+        run: |
+          sshpass -p "$AZURE_VM_PASSWORD" ssh -o StrictHostKeyChecking=no -p 9081 root1@4.188.91.156 << 'EOF'
+            sudo su
+            cd /home/root1/om_sanatana_fe
+            git add .
+            git commit -m "old code"
+            git pull origin main
+            cd /home/root1/om_sanatana_fe/omsanatana
+            npm run build
+            sudo systemctl restart nginx
+            sudo systemctl status nginx
+          EOF
+
+      - name: Deploy to VM2
+        env:
+          AZURE_VM_PASSWORD: ${{ secrets.AZURE_VM_PASSWORD }}
+        run: |
+          sshpass -p "$AZURE_VM_PASSWORD" ssh -o StrictHostKeyChecking=no -p 9082 root1@4.188.91.156 << 'EOF'
+            sudo su
+            cd /home/root1/om_sanatana_fe
+            git add .
+            git commit -m "old code"
+            git pull origin main
+            cd /home/root1/om_sanatana_fe/omsanatana            
+            npm run build
+            sudo systemctl restart nginx
+            sudo systemctl status nginx
+          EOF
